@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "Draft": {
+      "title": "Draft",
+      "description": "Draf laporan atau artikel jurnalistik",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik draf"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik draf"
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Topik atau brief artikel"
+        },
+        "format": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Format artikel"
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Tone penulisan"
+        },
+        "editorialMode": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Mode redaksi utama (BERITA atau OPINI)"
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Status draf dokumen redaksi (draft, dikirim, terbit)"
+        },
+        "additionalInfo": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Fakta atau data tambahan"
+        },
+        "article": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Konten artikel yang dihasilkan"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Label waktu draf dibuat"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembuatan di server"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembaruan di server"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "topic",
+        "format",
+        "tone",
+        "article",
+        "timestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocalKnowledge": {
+      "title": "LocalKnowledge",
+      "description": "Basis Pengetahuan Lokal untuk RAG (Retrieval Augmented Generation)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik entri pengetahuan"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik dokumen"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Judul dokumen atau standar regulasi"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Keterangan atau anotasi dokumen"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Nama file asli"
+        },
+        "fileSize": {
+          "type": "integer",
+          "description": "Ukuran file dalam bytes"
+        },
+        "fileId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Google Drive File ID"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Tipe mime file (misal application/pdf)"
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Ekstrak teks isi dokumen untuk fallback pencarian teks lokal"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diunggah"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "fileName",
+        "fileSize",
+        "fileId",
+        "mimeType",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/drafts/{draftId}": {
+      "schema": "Draft",
+      "description": "Koleksi draf artikel jurnalistik milik pengguna"
+    },
+    "/local_knowledge/{knowledgeId}": {
+      "schema": "LocalKnowledge",
+      "description": "Koleksi dokumen basis pengetahuan lokal pengguna untuk RAG"
+    }
+  }
+}

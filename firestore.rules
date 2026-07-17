@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net default-deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity-specific validation
+    function isValidDraft(data) {
+      return data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+          && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+          && data.topic is string && data.topic.size() <= 1000
+          && data.format is string && data.format.size() <= 100
+          && data.tone is string && data.tone.size() <= 100
+          && (!data.keys().hasAll(['editorialMode']) || (data.editorialMode is string && data.editorialMode.size() <= 100))
+          && (!data.keys().hasAll(['status']) || (data.status is string && data.status.size() <= 50))
+          && data.additionalInfo is string && data.additionalInfo.size() <= 10000
+          && data.article is string && data.article.size() <= 50000
+          && data.timestamp is string && data.timestamp.size() <= 100;
+    }
+
+    function isValidLocalKnowledge(data) {
+      return data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+          && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+          && data.title is string && data.title.size() <= 200
+          && (!data.keys().hasAll(['description']) || (data.description is string && data.description.size() <= 1000))
+          && data.fileName is string && data.fileName.size() <= 200
+          && data.fileSize is int
+          && data.fileId is string && data.fileId.size() <= 128
+          && data.mimeType is string && data.mimeType.size() <= 100
+          && data.content is string && data.content.size() <= 50000;
+    }
+
+    // Draft collection matching
+    match /drafts/{draftId} {
+      
+      // Get/Read rule: Can only read if it's the owner's draft
+      allow get: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // List rule: Must query where ownerId is the signed-in user's UID to prevent broad scanning
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Create rule: Must be email-verified, valid draft structure, exact key matching, and matching server timestamps
+      allow create: if isEmailVerified() 
+                    && isValidId(draftId)
+                    && draftId == incoming().id
+                    && isValidDraft(incoming())
+                    && incoming().keys().hasAll(['id', 'ownerId', 'topic', 'format', 'tone', 'additionalInfo', 'article', 'timestamp', 'createdAt', 'updatedAt'])
+                    && (incoming().keys().size() >= 10 && incoming().keys().size() <= 12)
+                    && incoming().createdAt == request.time
+                    && incoming().updatedAt == request.time;
+
+      // Update rule: Must be email-verified, valid draft structure, immutable fields intact, exact key matching, and updated timestamps
+      allow update: if isEmailVerified()
+                    && isValidId(draftId)
+                    && draftId == incoming().id
+                    && isValidDraft(incoming())
+                    && incoming().id == existing().id
+                    && incoming().ownerId == existing().ownerId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().updatedAt == request.time
+                    && incoming().keys().hasAll(['id', 'ownerId', 'topic', 'format', 'tone', 'additionalInfo', 'article', 'timestamp', 'createdAt', 'updatedAt'])
+                    && (incoming().keys().size() >= 10 && incoming().keys().size() <= 12)
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'format', 'editorialMode', 'tone', 'additionalInfo', 'article', 'timestamp', 'status', 'updatedAt']);
+
+      // Delete rule: Can only delete if it's the owner's draft
+      allow delete: if isEmailVerified() && existing().ownerId == request.auth.uid;
+    }
+
+    // LocalKnowledge collection matching
+    match /local_knowledge/{knowledgeId} {
+      
+      // Get/Read rule: Can only read if it's the owner's document
+      allow get: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // List rule: Must query where ownerId is the signed-in user's UID to prevent broad scanning
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Create rule: Must be email-verified, valid structure, exact key matching, and matching server timestamps
+      allow create: if isEmailVerified() 
+                    && isValidId(knowledgeId)
+                    && knowledgeId == incoming().id
+                    && isValidLocalKnowledge(incoming())
+                    && incoming().keys().hasAll(['id', 'ownerId', 'title', 'fileName', 'fileSize', 'fileId', 'mimeType', 'content', 'createdAt', 'updatedAt'])
+                    && (incoming().keys().size() == 10 || (incoming().keys().size() == 11 && incoming().keys().hasAll(['description'])))
+                    && incoming().createdAt == request.time
+                    && incoming().updatedAt == request.time;
+
+      // Update rule: Must be email-verified, valid structure, immutable fields intact, exact key matching, and updated timestamps
+      allow update: if isEmailVerified()
+                    && isValidId(knowledgeId)
+                    && knowledgeId == incoming().id
+                    && isValidLocalKnowledge(incoming())
+                    && incoming().id == existing().id
+                    && incoming().ownerId == existing().ownerId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().updatedAt == request.time
+                    && incoming().keys().hasAll(['id', 'ownerId', 'title', 'fileName', 'fileSize', 'fileId', 'mimeType', 'content', 'createdAt', 'updatedAt'])
+                    && (incoming().keys().size() == 10 || (incoming().keys().size() == 11 && incoming().keys().hasAll(['description'])))
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'fileName', 'fileSize', 'fileId', 'mimeType', 'content', 'updatedAt']);
+
+      // Delete rule: Can only delete if it's the owner's document
+      allow delete: if isEmailVerified() && existing().ownerId == request.auth.uid;
+    }
+  }
+}
